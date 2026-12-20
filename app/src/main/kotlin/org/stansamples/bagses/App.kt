@@ -1,7 +1,8 @@
 package org.stansamples.bagses
 
 fun main() {
-    val strings = FinalBags<String>()
+    val bagses = FinalBagses.create(bags = FinalBags<String>())
+    val strings = bagses.get(String::class.java) ?: TODO()
     val id = strings.add("foo").id
     println("id: $id")
     println("value: ${strings.get(id = id)?.value}")
