@@ -6,9 +6,11 @@ internal class FinalBags<T : Any> : MutableBags<T> {
     private val bags = mutableListOf<Bag<T>>()
 
     override fun add(value: T): Bag<T> {
+        val created = System.currentTimeMillis()
         val bag = Bag(
-            created = System.currentTimeMillis(),
+            created = created,
             id = Random().nextLong(),
+            updated = created,
             value = value,
         )
         bags.add(bag)
@@ -26,14 +28,16 @@ internal class FinalBags<T : Any> : MutableBags<T> {
         return false
     }
 
-    override fun update(id: Long, value: T) {
+    override fun update(id: Long, value: T): Long? {
         for (i in bags.indices) {
             val bag = bags[i]
             if (bag.id == id) {
-                bags[i] = bag.copy(value = value)
-                return
+                val updated = System.currentTimeMillis()
+                bags[i] = bag.copy(value = value, updated = updated)
+                return updated
             }
         }
+        return null
     }
 
     override fun get(id: Long): Bag<T>? {

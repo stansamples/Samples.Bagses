@@ -6,8 +6,9 @@ fun main() {
     val id = strings.add("foo").id
     println("id: $id")
     println("value: ${strings.get(id = id)?.value}")
-    strings.update(id = id, value = "bar")
-    println("updated: ${strings.get(id = id)?.value}")
-    strings.delete(id = id)
+    val updated = strings.update(id = id, value = "bar") ?: TODO()
+    println("updated: $updated")
+    println("new: ${strings.get(id = id)?.value}")
+    if (!strings.delete(id = id)) TODO()
     if (strings.get(id = id) != null) TODO()
 }
