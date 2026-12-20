@@ -7,6 +7,7 @@ internal class FinalBags<T : Any> : MutableBags<T> {
 
     override fun add(value: T): Bag<T> {
         val bag = Bag(
+            created = System.currentTimeMillis(),
             id = Random().nextLong(),
             value = value,
         )
@@ -14,14 +15,15 @@ internal class FinalBags<T : Any> : MutableBags<T> {
         return bag
     }
 
-    override fun delete(id: Long) {
+    override fun delete(id: Long): Boolean {
         for (i in bags.indices) {
             val bag = bags[i]
             if (bag.id == id) {
                 bags.removeAt(i)
-                return
+                return true
             }
         }
+        return false
     }
 
     override fun update(id: Long, value: T) {
