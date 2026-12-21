@@ -27,7 +27,9 @@ internal class FilesBags<T : Any>(
         src: DataInput,
         dst: MutableList<Bag<T>>,
     ) {
-        repeat(src.readInt()) {
+        val size = src.readInt()
+        if (size < 0) TODO("size < 0")
+        repeat(size) {
             val bag = Bag(
                 created = Instant.ofEpochMilli(src.readLong()),
                 id = src.readLong(),
