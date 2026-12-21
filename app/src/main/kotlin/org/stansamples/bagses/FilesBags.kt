@@ -94,7 +94,7 @@ internal class FilesBags<T : Any>(
         if (!file.exists()) {
             FileOutputStream(file).use { it.writeBytes(0 as Int) }
         }
-        val created = Instant.now()
+        val created = Instant.ofEpochMilli(System.currentTimeMillis())
         val bag = Bag(
             created = created,
             id = Random().nextLong(),
