@@ -13,6 +13,16 @@ internal class FilesBags<T : Any>(
     private val encoder: (T) -> ByteArray,
     private val decoder: (ByteArray) -> T,
 ) : MutableBags<T> {
+    private fun DataInput.readFully(size: Int, dst: ByteArray = ByteArray(size)): ByteArray {
+        readFully(dst)
+        return dst
+    }
+
+    private fun DataInput.skipFully(size: Int) {
+        if (skipBytes(size - 1) != size - 1) TODO()
+        if (readByte() < 0) TODO()
+    }
+
     private fun firstOrNull(
         src: DataInput,
         id: Long,
@@ -23,9 +33,7 @@ internal class FilesBags<T : Any>(
             if (src.readLong() == id) {
                 val created = Instant.ofEpochMilli(src.readLong())
                 val updated = Instant.ofEpochMilli(src.readLong())
-                val bytes = ByteArray(src.readInt())
-                src.readFully(bytes)
-                val value = decoder(bytes)
+                val value = decoder(src.readFully(src.readInt()))
                 return Bag(
                     created = created,
                     id = id,
@@ -33,15 +41,14 @@ internal class FilesBags<T : Any>(
                     value = value,
                 )
             }
-            src.skipBytes(16)
-            src.skipBytes(src.readInt())
+            src.skipFully(16)
+            src.skipFully(src.readInt())
         }
         return null
     }
 
     override fun get(id: Long): Bag<T>? {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        if (!dir.exists()) check(dir.mkdirs())
         val file = dir.resolve("${type.name}.bin")
         if (!file.exists()) return null
         return DataInputStream(file.inputStream()).use { src ->
@@ -59,9 +66,7 @@ internal class FilesBags<T : Any>(
             val id = src.readLong()
             val created = Instant.ofEpochMilli(src.readLong())
             val updated = Instant.ofEpochMilli(src.readLong())
-            val bytes = ByteArray(src.readInt())
-            src.readFully(bytes)
-            val value = decoder(bytes)
+            val value = decoder(src.readFully(src.readInt()))
             val bag = Bag(
                 created = created,
                 id = id,
