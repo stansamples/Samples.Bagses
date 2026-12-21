@@ -13,14 +13,20 @@ internal class FilesBags<T : Any>(
     private val encoder: (T) -> ByteArray,
     private val decoder: (ByteArray) -> T,
 ) : MutableBags<T> {
-    private fun DataInput.readFully(size: Int, dst: ByteArray = ByteArray(size)): ByteArray {
-        readFully(dst)
-        return dst
+    private fun DataInput.readFully(size: Int): ByteArray {
+        val bytes = ByteArray(size)
+        readFully(bytes)
+        return bytes
     }
 
     private fun DataInput.skipFully(size: Int) {
-        if (skipBytes(size - 1) != size - 1) TODO()
-        if (readByte() < 0) TODO()
+        if (size < 0) TODO()
+        var remaining = size
+        while (remaining > 0) {
+            remaining -= skipBytes(remaining - 1)
+            readByte()
+            remaining -= 1
+        }
     }
 
     private fun firstOrNull(
