@@ -13,14 +13,40 @@ internal class FilesBags<T : Any>(
     private val encoder: (T) -> ByteArray,
     private val decoder: (ByteArray) -> T,
 ) : MutableBags<T> {
-    override fun get(id: Long): Bag<T>? {
-        TODO("Not yet implemented")
+    private fun firstOrNull(
+        src: DataInput,
+        id: Long,
+    ): Bag<T>? {
+        val size = src.readInt()
+        if (size < 0) TODO("size < 0")
+        for (i in 0 until size) {
+            if (src.readLong() == id) {
+                val created = Instant.ofEpochMilli(src.readLong())
+                val updated = Instant.ofEpochMilli(src.readLong())
+                val bytes = ByteArray(src.readInt())
+                src.readFully(bytes)
+                val value = decoder(bytes)
+                return Bag(
+                    created = created,
+                    id = id,
+                    updated = updated,
+                    value = value,
+                )
+            }
+            src.skipBytes(16)
+            src.skipBytes(src.readInt())
+        }
+        return null
     }
 
-    private fun DataInput.readBytes(size: Int): ByteArray {
-        val bytes = ByteArray(size)
-        readFully(bytes)
-        return bytes
+    override fun get(id: Long): Bag<T>? {
+        val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
+        if (!dir.exists()) check(dir.mkdirs())
+        val file = dir.resolve("${type.name}.bin")
+        if (!file.exists()) return null
+        return DataInputStream(file.inputStream()).use { src ->
+            firstOrNull(src = src, id = id)
+        }
     }
 
     private fun read(
@@ -30,11 +56,17 @@ internal class FilesBags<T : Any>(
         val size = src.readInt()
         if (size < 0) TODO("size < 0")
         repeat(size) {
+            val id = src.readLong()
+            val created = Instant.ofEpochMilli(src.readLong())
+            val updated = Instant.ofEpochMilli(src.readLong())
+            val bytes = ByteArray(src.readInt())
+            src.readFully(bytes)
+            val value = decoder(bytes)
             val bag = Bag(
-                created = Instant.ofEpochMilli(src.readLong()),
-                id = src.readLong(),
-                updated = Instant.ofEpochMilli(src.readLong()),
-                value = decoder(src.readBytes(src.readInt())),
+                created = created,
+                id = id,
+                updated = updated,
+                value = value,
             )
             dst.add(bag)
         }
@@ -46,8 +78,8 @@ internal class FilesBags<T : Any>(
     ) {
         dst.writeInt(src.size)
         src.forEach {
-            dst.writeLong(it.created.toEpochMilli())
             dst.writeLong(it.id)
+            dst.writeLong(it.created.toEpochMilli())
             dst.writeLong(it.updated.toEpochMilli())
             val bytes = encoder(it.value)
             dst.writeInt(bytes.size)
