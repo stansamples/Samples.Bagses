@@ -1,12 +1,13 @@
 package org.stansamples.bagses
 
+import java.time.Instant
 import java.util.Random
 
 internal class FinalBags<T : Any> : MutableBags<T> {
     private val bags = mutableListOf<Bag<T>>()
 
     override fun add(value: T): Bag<T> {
-        val created = System.currentTimeMillis()
+        val created = Instant.now()
         val bag = Bag(
             created = created,
             id = Random().nextLong(),
@@ -28,11 +29,11 @@ internal class FinalBags<T : Any> : MutableBags<T> {
         return false
     }
 
-    override fun update(id: Long, value: T): Long? {
+    override fun update(id: Long, value: T): Instant? {
         for (i in bags.indices) {
             val bag = bags[i]
             if (bag.id == id) {
-                val updated = System.currentTimeMillis()
+                val updated = Instant.now()
                 bags[i] = bag.copy(value = value, updated = updated)
                 return updated
             }
