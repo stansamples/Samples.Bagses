@@ -1,9 +1,8 @@
 package org.stansamples.bagses
 
+import java.io.DataInputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
 import java.util.Random
@@ -35,40 +34,18 @@ internal class FilesBags<T : Any>(
         write(value.toInt())
     }
 
-    private fun InputStream.readInt(): Int {
-        return read().and(0xff).shl(24)
-            .or(read().and(0xff).shl(16))
-            .or(read().and(0xff).shl(8))
-            .or(read().and(0xff))
-    }
-
-    private fun InputStream.readLong(): Long {
-        return read().toLong().and(0xff).shl(56)
-            .or(read().toLong().and(0xff).shl(48))
-            .or(read().toLong().and(0xff).shl(40))
-            .or(read().toLong().and(0xff).shl(32))
-            .or(read().toLong().and(0xff).shl(24))
-            .or(read().toLong().and(0xff).shl(16))
-            .or(read().toLong().and(0xff).shl(8))
-            .or(read().toLong().and(0xff))
-    }
-
-    private fun InputStream.readBytes(size: Int): ByteArray {
-        val bytes = ByteArray(size)
-        read(bytes)
-        return bytes
-    }
-
     private fun read(
-        stream: InputStream,
+        stream: DataInputStream,
         dst: MutableList<Bag<T>>,
     ) {
         repeat(stream.readInt()) {
+            val bytes = ByteArray(stream.readInt())
+            stream.readFully(bytes)
             val bag = Bag(
                 created = Instant.ofEpochMilli(stream.readLong()),
                 id = stream.readLong(),
                 updated = Instant.ofEpochMilli(stream.readLong()),
-                value = decoder(stream.readBytes(stream.readInt())),
+                value = decoder(bytes),
             )
             dst.add(bag)
         }
@@ -102,7 +79,9 @@ internal class FilesBags<T : Any>(
         )
         val bags = mutableListOf<Bag<T>>()
         if (file.exists()) {
-            read(stream = FileInputStream(file), dst = bags)
+            DataInputStream(file.inputStream()).use { stream ->
+                read(stream = stream, dst = bags)
+            }
         }
         bags.add(bag)
         write(stream = FileOutputStream(file), bags = bags)
