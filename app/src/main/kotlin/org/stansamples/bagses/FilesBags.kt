@@ -17,18 +17,22 @@ internal class FilesBags<T : Any>(
         TODO("Not yet implemented")
     }
 
+    private fun DataInput.readBytes(size: Int): ByteArray {
+        val bytes = ByteArray(size)
+        readFully(bytes)
+        return bytes
+    }
+
     private fun read(
         src: DataInput,
         dst: MutableList<Bag<T>>,
     ) {
         repeat(src.readInt()) {
-            val bytes = ByteArray(src.readInt())
-            src.readFully(bytes)
             val bag = Bag(
                 created = Instant.ofEpochMilli(src.readLong()),
                 id = src.readLong(),
                 updated = Instant.ofEpochMilli(src.readLong()),
-                value = decoder(bytes),
+                value = decoder(src.readBytes(src.readInt())),
             )
             dst.add(bag)
         }
