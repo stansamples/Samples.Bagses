@@ -128,32 +128,23 @@ internal class FilesBags<T : Any>(
 
     override fun update(id: Long, value: T): Instant? {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        if (!dir.exists()) check(dir.mkdirs())
         val file = dir.resolve("${type.name}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return null
         DataInputStream(file.inputStream()).use { src ->
             read(src = src, dst = bags)
         }
-        var updated: Instant? = null
-        for (i in bags.indices) {
-            val it = bags[i]
-            if (it.id == id) {
-                updated = Instant.ofEpochMilli(System.currentTimeMillis())
-                val bag = Bag(
-                    created = it.created,
-                    id = it.id,
-                    updated = updated,
-                    value = value,
-                )
-                bags[i] = bag
-                break
-            }
-        }
-        if (updated != null) {
-            DataOutputStream(file.outputStream()).use { dst ->
-                write(src = bags, dst = dst)
-            }
+        val index = bags.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val updated = Instant.ofEpochMilli(System.currentTimeMillis())
+        bags[index] = Bag(
+            created = bags[index].created,
+            id = id,
+            updated = updated,
+            value = value,
+        )
+        DataOutputStream(file.outputStream()).use { dst ->
+            write(src = bags, dst = dst)
         }
         return updated
     }
