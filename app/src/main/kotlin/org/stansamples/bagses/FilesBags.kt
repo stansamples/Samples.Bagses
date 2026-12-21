@@ -123,7 +123,20 @@ internal class FilesBags<T : Any>(
     }
 
     override fun delete(id: Long): Boolean {
-        TODO("Not yet implemented")
+        val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
+        val file = dir.resolve("${type.name}.bin")
+        val bags = mutableListOf<Bag<T>>()
+        if (!file.exists()) return false
+        DataInputStream(file.inputStream()).use { src ->
+            read(src = src, dst = bags)
+        }
+        val index = bags.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        bags.removeAt(index)
+        DataOutputStream(file.outputStream()).use { dst ->
+            write(src = bags, dst = dst)
+        }
+        return true
     }
 
     override fun update(id: Long, value: T): Instant? {
