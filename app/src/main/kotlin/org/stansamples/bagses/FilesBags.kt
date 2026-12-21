@@ -1,9 +1,10 @@
 package org.stansamples.bagses
 
+import java.io.DataInput
 import java.io.DataInputStream
+import java.io.DataOutput
+import java.io.DataOutputStream
 import java.io.File
-import java.io.FileOutputStream
-import java.io.OutputStream
 import java.time.Instant
 import java.util.Random
 
@@ -16,35 +17,17 @@ internal class FilesBags<T : Any>(
         TODO("Not yet implemented")
     }
 
-    private fun OutputStream.writeBytes(value: Int) {
-        write(value.shr(24))
-        write(value.shr(16))
-        write(value.shr(8))
-        write(value)
-    }
-
-    private fun OutputStream.writeBytes(value: Long) {
-        write(value.shr(56).toInt())
-        write(value.shr(48).toInt())
-        write(value.shr(40).toInt())
-        write(value.shr(32).toInt())
-        write(value.shr(24).toInt())
-        write(value.shr(16).toInt())
-        write(value.shr(8).toInt())
-        write(value.toInt())
-    }
-
     private fun read(
-        stream: DataInputStream,
+        src: DataInput,
         dst: MutableList<Bag<T>>,
     ) {
-        repeat(stream.readInt()) {
-            val bytes = ByteArray(stream.readInt())
-            stream.readFully(bytes)
+        repeat(src.readInt()) {
+            val bytes = ByteArray(src.readInt())
+            src.readFully(bytes)
             val bag = Bag(
-                created = Instant.ofEpochMilli(stream.readLong()),
-                id = stream.readLong(),
-                updated = Instant.ofEpochMilli(stream.readLong()),
+                created = Instant.ofEpochMilli(src.readLong()),
+                id = src.readLong(),
+                updated = Instant.ofEpochMilli(src.readLong()),
                 value = decoder(bytes),
             )
             dst.add(bag)
@@ -52,17 +35,17 @@ internal class FilesBags<T : Any>(
     }
 
     private fun write(
-        stream: OutputStream,
-        bags: List<Bag<T>>,
+        src: List<Bag<T>>,
+        dst: DataOutput,
     ) {
-        stream.writeBytes(bags.size)
-        bags.forEach { bag ->
-            stream.writeBytes(bag.created.toEpochMilli())
-            stream.writeBytes(bag.id)
-            stream.writeBytes(bag.updated.toEpochMilli())
-            val bytes = encoder(bag.value)
-            stream.writeBytes(bytes.size)
-            stream.write(bytes)
+        dst.writeInt(src.size)
+        src.forEach {
+            dst.writeLong(it.created.toEpochMilli())
+            dst.writeLong(it.id)
+            dst.writeLong(it.updated.toEpochMilli())
+            val bytes = encoder(it.value)
+            dst.writeInt(bytes.size)
+            dst.write(bytes)
         }
     }
 
@@ -79,12 +62,14 @@ internal class FilesBags<T : Any>(
         )
         val bags = mutableListOf<Bag<T>>()
         if (file.exists()) {
-            DataInputStream(file.inputStream()).use { stream ->
-                read(stream = stream, dst = bags)
+            DataInputStream(file.inputStream()).use { src ->
+                read(src = src, dst = bags)
             }
         }
         bags.add(bag)
-        write(stream = FileOutputStream(file), bags = bags)
+        DataOutputStream(file.outputStream()).use { dst ->
+            write(src = bags, dst = dst)
+        }
         return bag
     }
 
