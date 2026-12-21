@@ -34,7 +34,7 @@ internal class FinalBags<T : Any> : MutableBags<T> {
             val bag = bags[i]
             if (bag.id == id) {
                 val updated = Instant.now()
-                bags[i] = bag.copy(value = value, updated = updated)
+                bags[i] = bag.copy(updated = updated, value = value)
                 return updated
             }
         }
