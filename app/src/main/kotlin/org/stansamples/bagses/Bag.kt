@@ -28,13 +28,4 @@ class Bag<T : Any>(
     override fun toString(): String {
         return "Bag(created: $created, id: $id, updated: $updated, type: ${value::class.java.simpleName})"
     }
-
-    fun copy(updated: Instant, value: T): Bag<T> {
-        return Bag(
-            created = created,
-            id = id,
-            updated = updated,
-            value = value,
-        )
-    }
 }
