@@ -61,14 +61,16 @@ internal class FilesBags<T : Any>(
 
     private fun read(
         stream: InputStream,
-    ): List<Bag<T>> {
-        return (0 until stream.readInt()).map { _ ->
-            Bag(
+        dst: MutableList<Bag<T>>,
+    ) {
+        repeat(stream.readInt()) {
+            val bag = Bag(
                 created = Instant.ofEpochMilli(stream.readLong()),
                 id = stream.readLong(),
                 updated = Instant.ofEpochMilli(stream.readLong()),
                 value = decoder(stream.readBytes(stream.readInt())),
             )
+            dst.add(bag)
         }
     }
 
@@ -91,9 +93,6 @@ internal class FilesBags<T : Any>(
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
         if (!dir.exists()) check(dir.mkdirs())
         val file = dir.resolve("${type.name}.bin")
-        if (!file.exists()) {
-            FileOutputStream(file).use { it.writeBytes(0 as Int) }
-        }
         val created = Instant.ofEpochMilli(System.currentTimeMillis())
         val bag = Bag(
             created = created,
@@ -101,8 +100,12 @@ internal class FilesBags<T : Any>(
             updated = created,
             value = value,
         )
-        val bags = read(stream = FileInputStream(file))
-        write(stream = FileOutputStream(file), bags = bags + bag)
+        val bags = mutableListOf<Bag<T>>()
+        if (file.exists()) {
+            read(stream = FileInputStream(file), dst = bags)
+        }
+        bags.add(bag)
+        write(stream = FileOutputStream(file), bags = bags)
         return bag
     }
 
