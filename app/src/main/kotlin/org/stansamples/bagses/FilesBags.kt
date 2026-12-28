@@ -13,7 +13,7 @@ import java.time.Instant
 import java.util.Random
 
 internal class FilesBags<T : Any>(
-    private val type: Class<T>,
+    private val key: String,
     private val encoder: (T) -> ByteArray,
     private val decoder: (ByteArray) -> T,
 ) : MutableBags<T> {
@@ -43,7 +43,7 @@ internal class FilesBags<T : Any>(
 
     override fun get(id: Long): Bag<T>? {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        val file = dir.resolve("${type.name}.bin")
+        val file = dir.resolve("${key}.bin")
         if (!file.exists()) return null
         return file.inputStream().use { src ->
             firstOrNull(src = src, id = id)
@@ -89,7 +89,7 @@ internal class FilesBags<T : Any>(
     override fun add(value: T): Bag<T> {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
         if (!dir.exists()) check(dir.mkdirs())
-        val file = dir.resolve("${type.name}.bin")
+        val file = dir.resolve("${key}.bin")
         val created = Instant.ofEpochMilli(System.currentTimeMillis())
         val bag = Bag(
             created = created,
@@ -112,7 +112,7 @@ internal class FilesBags<T : Any>(
 
     override fun delete(id: Long): Boolean {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        val file = dir.resolve("${type.name}.bin")
+        val file = dir.resolve("${key}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return false
         file.inputStream().use { src ->
@@ -129,7 +129,7 @@ internal class FilesBags<T : Any>(
 
     override fun update(id: Long, value: T): Instant? {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        val file = dir.resolve("${type.name}.bin")
+        val file = dir.resolve("${key}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return null
         file.inputStream().use { src ->

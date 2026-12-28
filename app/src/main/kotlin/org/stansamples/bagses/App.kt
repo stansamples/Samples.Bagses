@@ -1,8 +1,8 @@
 package org.stansamples.bagses
 
 fun main() {
-    val bagses = FinalBagses.create(FilesBags(String::class.java, encoder = {it.toByteArray()}, decoder = ::String))
-    val bags = bagses.get(String::class.java) ?: TODO("no bags")
+    val bagses = FinalBagses.create(id = "strings", encoder = {it.toByteArray()}, decoder = ::String)
+    val bags = bagses.get(String::class.java, id = "strings") ?: TODO("no bags")
     val id = bags.add("foo:${System.currentTimeMillis()}").id
     println("id: $id")
     val bag = bags.get(id = id) ?: TODO("no bag")
