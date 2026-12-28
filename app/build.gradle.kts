@@ -10,5 +10,5 @@ tasks.register<JavaExec>("run") {
 }
 
 dependencies {
-    // todo
+    implementation("io.github.stanjavax:Javax.Bytes:0.3.4")
 }

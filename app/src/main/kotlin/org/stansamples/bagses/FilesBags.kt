@@ -1,10 +1,14 @@
 package org.stansamples.bagses
 
-import java.io.DataInput
-import java.io.DataInputStream
-import java.io.DataOutput
-import java.io.DataOutputStream
+import org.stanjavax.bytes.readInt
+import org.stanjavax.bytes.readLong
+import org.stanjavax.bytes.readOrThrow
+import org.stanjavax.bytes.skipOrThrow
+import org.stanjavax.bytes.writeInt
+import org.stanjavax.bytes.writeLong
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 import java.util.Random
 
@@ -13,24 +17,8 @@ internal class FilesBags<T : Any>(
     private val encoder: (T) -> ByteArray,
     private val decoder: (ByteArray) -> T,
 ) : MutableBags<T> {
-    private fun DataInput.readFully(size: Int): ByteArray {
-        val bytes = ByteArray(size)
-        readFully(bytes)
-        return bytes
-    }
-
-    private fun DataInput.skipFully(size: Int) {
-        if (size < 0) TODO()
-        var remaining = size
-        while (remaining > 0) {
-            remaining -= skipBytes(remaining - 1)
-            readByte()
-            remaining -= 1
-        }
-    }
-
     private fun firstOrNull(
-        src: DataInput,
+        src: InputStream,
         id: Long,
     ): Bag<T>? {
         val size = src.readInt()
@@ -39,7 +27,7 @@ internal class FilesBags<T : Any>(
             if (src.readLong() == id) {
                 val created = Instant.ofEpochMilli(src.readLong())
                 val updated = Instant.ofEpochMilli(src.readLong())
-                val value = decoder(src.readFully(src.readInt()))
+                val value = decoder(ByteArray(src.readInt()).also(src::readOrThrow))
                 return Bag(
                     created = created,
                     id = id,
@@ -47,8 +35,8 @@ internal class FilesBags<T : Any>(
                     value = value,
                 )
             }
-            src.skipFully(16)
-            src.skipFully(src.readInt())
+            src.skipOrThrow(16)
+            src.skipOrThrow(src.readInt())
         }
         return null
     }
@@ -57,13 +45,13 @@ internal class FilesBags<T : Any>(
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
         val file = dir.resolve("${type.name}.bin")
         if (!file.exists()) return null
-        return DataInputStream(file.inputStream()).use { src ->
+        return file.inputStream().use { src ->
             firstOrNull(src = src, id = id)
         }
     }
 
     private fun read(
-        src: DataInput,
+        src: InputStream,
         dst: MutableList<Bag<T>>,
     ) {
         val size = src.readInt()
@@ -72,7 +60,7 @@ internal class FilesBags<T : Any>(
             val id = src.readLong()
             val created = Instant.ofEpochMilli(src.readLong())
             val updated = Instant.ofEpochMilli(src.readLong())
-            val value = decoder(src.readFully(src.readInt()))
+            val value = decoder(ByteArray(src.readInt()).also(src::readOrThrow))
             val bag = Bag(
                 created = created,
                 id = id,
@@ -85,7 +73,7 @@ internal class FilesBags<T : Any>(
 
     private fun write(
         src: List<Bag<T>>,
-        dst: DataOutput,
+        dst: OutputStream,
     ) {
         dst.writeInt(src.size)
         src.forEach {
@@ -111,12 +99,12 @@ internal class FilesBags<T : Any>(
         )
         val bags = mutableListOf<Bag<T>>()
         if (file.exists()) {
-            DataInputStream(file.inputStream()).use { src ->
+            file.inputStream().use { src ->
                 read(src = src, dst = bags)
             }
         }
         bags.add(bag)
-        DataOutputStream(file.outputStream()).use { dst ->
+        file.outputStream().use { dst ->
             write(src = bags, dst = dst)
         }
         return bag
@@ -127,13 +115,13 @@ internal class FilesBags<T : Any>(
         val file = dir.resolve("${type.name}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return false
-        DataInputStream(file.inputStream()).use { src ->
+        file.inputStream().use { src ->
             read(src = src, dst = bags)
         }
         val index = bags.indexOfFirst { it.id == id }
         if (index < 0) return false
         bags.removeAt(index)
-        DataOutputStream(file.outputStream()).use { dst ->
+        file.outputStream().use { dst ->
             write(src = bags, dst = dst)
         }
         return true
@@ -144,7 +132,7 @@ internal class FilesBags<T : Any>(
         val file = dir.resolve("${type.name}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return null
-        DataInputStream(file.inputStream()).use { src ->
+        file.inputStream().use { src ->
             read(src = src, dst = bags)
         }
         val index = bags.indexOfFirst { it.id == id }
@@ -156,7 +144,7 @@ internal class FilesBags<T : Any>(
             updated = updated,
             value = value,
         )
-        DataOutputStream(file.outputStream()).use { dst ->
+        file.outputStream().use { dst ->
             write(src = bags, dst = dst)
         }
         return updated
