@@ -13,7 +13,7 @@ import java.time.Instant
 import java.util.Random
 
 internal class FilesBags<T : Any>(
-    private val key: String,
+    private val key: Long,
     private val encoder: (T) -> ByteArray,
     private val decoder: (ByteArray) -> T,
 ) : MutableBags<T> {
@@ -41,9 +41,25 @@ internal class FilesBags<T : Any>(
         return null
     }
 
+    private fun getPointerOrNull(dir: File): Int? {
+        val pointers = dir.resolve("pointers.bin")
+        if (pointers.exists()) {
+            pointers.inputStream().use { src ->
+                for (i in 0 until src.readInt()) {
+                    if (key == src.readLong()) {
+                        return src.readInt()
+                    }
+                    src.skipOrThrow(4)
+                }
+            }
+        }
+        return null
+    }
+
     override fun get(id: Long): Bag<T>? {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        val file = dir.resolve("${key}.bin")
+        val pointer = getPointerOrNull(dir = dir) ?: 0
+        val file = dir.resolve("${key}_${pointer}.bin")
         if (!file.exists()) return null
         return file.inputStream().use { src ->
             firstOrNull(src = src, id = id)
@@ -88,8 +104,8 @@ internal class FilesBags<T : Any>(
 
     override fun add(value: T): Bag<T> {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        if (!dir.exists()) check(dir.mkdirs())
-        val file = dir.resolve("${key}.bin")
+        val pointer = getPointerOrNull(dir = dir) ?: 0
+        val file = dir.resolve("${key}_${pointer}.bin")
         val created = Instant.ofEpochMilli(System.currentTimeMillis())
         val bag = Bag(
             created = created,
@@ -112,7 +128,8 @@ internal class FilesBags<T : Any>(
 
     override fun delete(id: Long): Boolean {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        val file = dir.resolve("${key}.bin")
+        val pointer = getPointerOrNull(dir = dir) ?: 0
+        val file = dir.resolve("${key}_${pointer}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return false
         file.inputStream().use { src ->
@@ -129,7 +146,8 @@ internal class FilesBags<T : Any>(
 
     override fun update(id: Long, value: T): Instant? {
         val dir = File(System.getProperty("user.home")).resolve(".local/share/bagses")
-        val file = dir.resolve("${key}.bin")
+        val pointer = getPointerOrNull(dir = dir) ?: 0
+        val file = dir.resolve("${key}_${pointer}.bin")
         val bags = mutableListOf<Bag<T>>()
         if (!file.exists()) return null
         file.inputStream().use { src ->
